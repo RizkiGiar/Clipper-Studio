@@ -1,0 +1,15 @@
+services:
+  clipperstudio:
+    build: .
+    init: true
+    ports:
+      - "127.0.0.1:${CLIPPERSTUDIO_PORT:-8765}:8765"
+    environment:
+      - CLIPPERSTUDIO_GROQ_API_KEY
+      - CLIPPERSTUDIO_GEMINI_API_KEY
+      - CLIPPERSTUDIO_OPENROUTER_API_KEY
+    volumes:
+      - clipperstudio-data:/data
+
+volumes:
+  clipperstudio-data:
