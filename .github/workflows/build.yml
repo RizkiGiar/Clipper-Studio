@@ -1,0 +1,185 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cache download engine
+        uses: actions/cache@v4
+        with:
+          path: .download
+          key: engine-${{ hashFiles('scripts/fetch-engine.ps1', 'backend/requirements.txt') }}
+
+      - name: Siapkan engine (python, ffmpeg, deno, yt-dlp, model)
+        shell: pwsh
+        run: ./scripts/fetch-engine.ps1
+
+      - name: Tes backend dengan python yang dibundel
+        shell: pwsh
+        run: |
+          $env:CLIPPERSTUDIO_ENGINE = "$PWD\engine"
+          $env:CLIPPERSTUDIO_OUTPUT = "$PWD\selftest-out"
+          & .\engine\python\python.exe -c "import sys; sys.argv=['x']; import server; from fastapi.testclient import TestClient; c=TestClient(server.app); r=c.post('/selftest').json(); [print(('OK  ' if x['ok'] else 'FAIL'), x['test'], '|', x['detail']) for x in r['results']]; sys.exit(0 if r['ok'] else 1)"
+
+      - name: Smoke test pipeline (AI palsu, path aneh, semua format)
+        shell: pwsh
+        run: |
+          $env:CLIPPERSTUDIO_ENGINE = "$PWD\engine"
+          & .\engine\python\python.exe scripts\smoke_pipeline.py "$env:RUNNER_TEMP"
+
+      - name: Tes transkrip offline (model tiny + suara SAPI)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $sp = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $wav = "$env:RUNNER_TEMP\speech.wav"
+          $sp.SetOutputToWaveFile($wav)
+          $sp.Speak("Hello everyone. This is a short test of the offline transcription.")
+          $sp.Dispose()
+          $env:CLIPPERSTUDIO_ENGINE = "$PWD\engine"
+          & .\engine\python\python.exe scripts\test_offline.py $wav
+
+      - name: Install npm
+        run: npm ci
+
+      - name: Build installer
+        run: npm run dist
+
+      - name: Checksum & paket update cepat (patch)
+        shell: pwsh
+        run: |
+          Get-ChildItem dist\*.exe | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Set-Content dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+          & .\engine\python\python.exe scripts\build-patch.py
+          Get-Content dist\SHA256SUMS-patch.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipperStudio-installer
+          path: |
+            dist/*.exe
+            dist/SHA256SUMS.txt
+            dist/ClipperStudio-Patch-*.zip
+            dist/SHA256SUMS-patch.txt
+          retention-days: 14
+
+      - name: Publish GitHub Release (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $exe = (Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
+          $sum = (Resolve-Path dist\SHA256SUMS.txt).Path
+          $patch = (Get-ChildItem dist\ClipperStudio-Patch-*.zip | Select-Object -First 1).FullName
+          $psum = (Resolve-Path dist\SHA256SUMS-patch.txt).Path
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Clipper Studio $tag" --generate-notes *> $null
+          }
+          $ErrorActionPreference = 'Stop'
+          gh release upload $tag "$exe" "$sum" "$patch" "$psum" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Gagal publish GitHub Release $tag" }
+
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cache download engine
+        uses: actions/cache@v4
+        with:
+          path: .download
+          key: engine-macos-${{ matrix.arch }}-${{ hashFiles('scripts/fetch-engine.sh', 'backend/requirements.txt') }}
+
+      - name: Siapkan engine (python, ffmpeg, deno, yt-dlp, model)
+        env:
+          CLIPPERSTUDIO_ARCH: ${{ matrix.arch }}
+        run: ./scripts/fetch-engine.sh
+
+      - name: Tes backend dengan python yang dibundel
+        env:
+          CLIPPERSTUDIO_ENGINE: ${{ github.workspace }}/engine
+          CLIPPERSTUDIO_OUTPUT: ${{ github.workspace }}/selftest-out
+        run: |
+          ./engine/python/bin/python3 -c "import sys; sys.argv=['x']; import server; from fastapi.testclient import TestClient; c=TestClient(server.app); r=c.post('/selftest').json(); [print(('OK  ' if x['ok'] else 'FAIL'), x['test'], '|', x['detail']) for x in r['results']]; sys.exit(0 if r['ok'] else 1)"
+
+      - name: Smoke test pipeline (AI palsu, path aneh, semua format)
+        env:
+          CLIPPERSTUDIO_ENGINE: ${{ github.workspace }}/engine
+        run: ./engine/python/bin/python3 scripts/smoke_pipeline.py "$RUNNER_TEMP"
+
+      - name: Tes transkrip offline (model tiny + suara macOS)
+        env:
+          CLIPPERSTUDIO_ENGINE: ${{ github.workspace }}/engine
+        run: |
+          say --data-format=LEI16@22050 -o "$RUNNER_TEMP/speech.wav" "Hello everyone. This is a short test of the offline transcription."
+          ./engine/python/bin/python3 scripts/test_offline.py "$RUNNER_TEMP/speech.wav"
+
+      - name: Install npm
+        run: npm ci
+
+      - name: Build dmg + zip
+        run: npm run dist:mac -- --${{ matrix.arch }}
+
+      - name: Checksum
+        run: |
+          (cd dist && shasum -a 256 *.dmg *.zip > "SHA256SUMS-mac-${{ matrix.arch }}.txt")
+          cat "dist/SHA256SUMS-mac-${{ matrix.arch }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipperStudio-mac-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/SHA256SUMS-mac-*.txt
+          retention-days: 14
+
+      - name: Publish GitHub Release (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Clipper Studio $TAG" --generate-notes || true
+          gh release upload "$TAG" dist/*.dmg dist/*.zip "dist/SHA256SUMS-mac-$ARCH.txt" --clobber
