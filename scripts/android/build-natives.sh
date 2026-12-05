@@ -18,7 +18,7 @@ TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
 FFMPEG_V=7.1.1
 FREETYPE_V=2.13.3
 FRIBIDI_V=1.0.16
-LIBASS_V=0.15.2
+LIBASS_V=0.14.0  # versi terakhir yang HarfBuzz-nya opsional
 LAME_V=3.100
 QJS_V=0.18.0
 
