@@ -6,3 +6,4 @@ pydantic==2.11.7
 pydantic-core==2.33.2
 numpy==2.4.6
 yt-dlp[default]
+opencv-python==5.0.0.93  # wheel Android cp313; 4.12 minta numpy<2.3 yang tidak ada untuk cp313

@@ -64,8 +64,6 @@ chaquopy {
             // Wheel Android (pydantic-core, opencv, numpy, dll) dari index Flet; sisanya dari PyPI.
             options("--extra-index-url", "https://pypi.flet.dev")
             install("-r", "requirements-android.txt")
-            // Metadata opencv 4.12 minta numpy<2.3, tapi wheel numpy Android cp313 cuma ada 2.4+ (ABI NumPy 2 kompatibel).
-            install("--no-deps", "opencv-python==4.12.0.88")
         }
     }
 }
