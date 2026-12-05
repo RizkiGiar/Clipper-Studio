@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from config import BIN
+from config import BIN, DENO, JS_RUNTIME
 from proc import Cancelled
 
 RES_HEIGHT = {"720p": 720, "1080p": 1080, "2k": 1440, "4k": 2160}
@@ -178,6 +178,8 @@ def download(url: str, work: Path, resolution: str, job, emit, language: str | N
         "retries": 3,
         "overwrites": True,
     }
+    if JS_RUNTIME == "quickjs":
+        opts["js_runtimes"] = {"quickjs": {"path": str(DENO)}}
     legacy_cookies = work.parent.parent / "cookies.txt"
     if cookies_mode == "file" and cookies_file and cookies_file.is_file():
         opts["cookiefile"] = str(cookies_file)

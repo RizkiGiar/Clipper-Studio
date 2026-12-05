@@ -1,0 +1,147 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  natives:
+    name: ffmpeg + QuickJS (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache native
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: android/app/src/main/jniLibs/${{ matrix.abi }}
+          key: natives-${{ matrix.abi }}-${{ hashFiles('scripts/android/build-natives.sh') }}
+
+      - name: Build ffmpeg, ffprobe, qjs
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nasm pkg-config cmake file
+          ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" scripts/android/build-natives.sh ${{ matrix.abi }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jnilibs-${{ matrix.abi }}
+          path: android/app/src/main/jniLibs/${{ matrix.abi }}
+          retention-days: 3
+
+  apk:
+    name: APK (${{ matrix.abi }})
+    needs: natives
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jnilibs-${{ matrix.abi }}
+          path: android/app/src/main/jniLibs/${{ matrix.abi }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'  # Chaquopy butuh python versi sama di mesin build
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: libc++_shared.so (dibutuhkan wheel numpy/opencv Android)
+        run: |
+          case "${{ matrix.abi }}" in arm64-v8a) T=aarch64-linux-android ;; x86_64) T=x86_64-linux-android ;; esac
+          cp "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$T/libc++_shared.so" \
+            android/app/src/main/jniLibs/${{ matrix.abi }}/
+          ls -la android/app/src/main/jniLibs/${{ matrix.abi }}
+
+      - name: Model deteksi wajah (YuNet)
+        run: |
+          mkdir -p android/engine/models
+          curl -fsSL --retry 3 -o android/engine/models/face_detection_yunet_2023mar.onnx \
+            https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
+          test "$(wc -c < android/engine/models/face_detection_yunet_2023mar.onnx)" -gt 100000
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          VERSION=$(node -p "require('../package.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon assembleRelease -Pabi=${{ matrix.abi }} -PappVersion="$VERSION" -PappVersionCode=${{ github.run_number }}
+          SHORT=${{ matrix.abi == 'arm64-v8a' && 'arm64' || 'x86_64' }}
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/ClipperStudio-$VERSION-android-$SHORT.apk"
+          ls -la ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipperStudio-android-${{ matrix.abi }}
+          path: dist/*.apk
+          retention-days: 14
+
+      - name: Publish ke GitHub Release (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v') && matrix.abi == 'arm64-v8a'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ github.ref_name }}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Clipper Studio $tag" --generate-notes || true
+          gh release upload "$tag" dist/*.apk --clobber
+
+  emulator:
+    name: Tes APK di emulator
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ClipperStudio-android-x86_64
+          path: dist
+
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Jalankan APK + self-test mesin
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          disk-size: 6G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/android/emulator-smoke.sh dist
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-log
+          path: |
+            emulator-*.txt
+            emulator-*.png
+          retention-days: 7

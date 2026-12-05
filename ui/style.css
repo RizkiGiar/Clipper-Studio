@@ -1994,3 +1994,44 @@ html[data-theme="light"] .up-notes-inline { background: #f8f8f6; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---------- HP (Android lewat Termux / browser HP): menu jadi tab bar bawah ---------- */
+@media (max-width: 640px) {
+  body { flex-direction: column; height: 100dvh; }
+  .side {
+    position: fixed; left: 0; right: 0; bottom: 0; width: auto; z-index: 30;
+    flex-direction: row; align-items: stretch; gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-right: 0; border-top: 1px solid var(--line);
+  }
+  .brand, .side-foot { display: none; }
+  .nav { flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 7px 4px; font-size: 11.5px; border-radius: 12px; }
+  .nav span { display: block; }
+  .nav.on::before { display: none; }
+  .active-job {
+    position: fixed; left: 10px; right: 10px; width: auto; margin: 0; z-index: 31;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+  .active-job .aj-title, .aj-label { display: block; }
+  .active-job .aj-title { -webkit-line-clamp: 1; }
+  main { width: 100%; box-sizing: border-box; padding: 14px 12px calc(96px + env(safe-area-inset-bottom)); }
+  .panel { padding: 14px; border-radius: 16px; }
+  .formats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .tab-bar { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .tab-bar .tab-btn { flex: none; white-space: nowrap; }
+  .modal-card { width: calc(100vw - 24px); max-width: none; box-sizing: border-box; }
+  .row.between { flex-wrap: wrap; }
+  .ed-left { max-width: none; }
+  .editor { gap: 14px; }
+  .editor > * { min-width: 0; }
+  main input, main select, main textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+  main label { min-width: 0; flex-wrap: wrap; }
+  .inline-opt label { white-space: normal; display: flex; align-items: center; gap: 8px; }
+  .inline-opt label > input, .inline-opt label > select { flex: 1 1 140px; width: auto; }
+  .stage:not(.landscape) { max-height: 62dvh; width: auto; margin: 0 auto; }
+  video { max-width: 100%; }
+  .keyrow { grid-template-columns: 1fr auto auto; padding-top: 10px; border-top: 1px solid var(--line); }
+  .keyrow > :first-child { grid-column: 1 / -1; }
+  .keyrow .st { grid-column: 1 / -1; }
+}

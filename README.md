@@ -42,6 +42,9 @@ Resolusi output 720p sampai 4K.
 3. Di **Buat klip**, tempel link atau tarik file video, pilih format & gaya caption, lalu klik **Buat klip →**.
 4. Klik **Edit** di kartu klip untuk masuk Editor Studio, lalu **Simpan & render**.
 
+**Di HP Android?** Pasang APK dari halaman Releases: lihat [docs/android-apk.md](docs/android-apk.md).
+Alternatif lewat Termux: [docs/android-termux.md](docs/android-termux.md).
+
 Kalau YouTube minta verifikasi login, atur `cookies.txt` atau baca cookies dari browser di Pengaturan. Kalau download tiba-tiba gagal, pakai **Pengaturan → Mesin aplikasi → Update yt-dlp**.
 
 ---
