@@ -40,7 +40,7 @@ def web_info(request: Request):
     if fetch_site and fetch_site not in ("same-origin", "none"):
         raise HTTPException(403, "akses ditolak")
     return JSONResponse(
-        {"url": "/api", "token": config.TOKEN},
+        {"url": "/api", "token": config.TOKEN, "keys_persist": bool(os.environ.get("CLIPPERSTUDIO_KEYS_FILE"))},
         headers={"Cache-Control": "no-store"},
     )
 

@@ -3135,6 +3135,7 @@ async function init() {
   }
   try { B = await K.backendInfo(); } catch (e) { toast(e.message, true); return; }
   if (!B) { toast('Mesin app gagal start. Tutup lalu buka lagi Clipper Studio.', true); return; }
+  if (B.keys_persist) $('web-keys-note').classList.add('hidden');
   for (let i = 0; i < 60; i++) {
     try {
       const h = await api('/health');
