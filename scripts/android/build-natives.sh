@@ -86,7 +86,7 @@ build_abi() {
      --enable-gpl --enable-version3 --enable-libx264 --enable-libmp3lame \
      --enable-libass --enable-libfreetype --enable-libfribidi \
      --enable-static --disable-shared --enable-pic --disable-doc --disable-ffplay --disable-debug \
-     --disable-indevs --disable-outdevs --disable-vulkan "${ASM_FLAGS[@]}" \
+     --disable-indevs --enable-indev=lavfi --disable-outdevs --disable-vulkan "${ASM_FLAGS[@]}" \
      && make -j"$JOBS" && make install)
   echo "::endgroup::"
 

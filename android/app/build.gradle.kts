@@ -60,6 +60,8 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.13"
+        // loader opencv membaca file .so lewat path di config-nya, jadi paketnya harus diekstrak utuh
+        extractPackages("cv2")
         pip {
             // Wheel Android (pydantic-core, opencv, numpy, dll) dari index Flet; sisanya dari PyPI.
             options("--extra-index-url", "https://pypi.flet.dev")
