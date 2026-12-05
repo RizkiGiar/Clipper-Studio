@@ -4,7 +4,13 @@ set -uo pipefail
 DIST="${1:-dist}"
 APK="$(ls "$DIST"/*.apk | head -1)"
 PKG=id.clipperstudio.app
-fail() { echo "GAGAL: $*"; adb logcat -d > emulator-logcat.txt 2>&1; exit 1; }
+fail() {
+  echo "GAGAL: $*"
+  adb logcat -d > emulator-logcat.txt 2>&1
+  echo "----- logcat (app/python) -----"
+  grep -iE "python|chaquo|ClipperStudio|clipperstudio|AndroidRuntime|FATAL|Traceback|linker|avc:" emulator-logcat.txt | tail -250
+  exit 1
+}
 
 adb install -r -g "$APK" || fail "install APK"
 adb shell am start -n "$PKG/.MainActivity" || fail "buka app"
