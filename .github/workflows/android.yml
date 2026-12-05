@@ -67,6 +67,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: libc++_shared.so (dibutuhkan wheel numpy/opencv Android)
+        run: |
+          case "${{ matrix.abi }}" in arm64-v8a) T=aarch64-linux-android ;; x86_64) T=x86_64-linux-android ;; esac
+          cp "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$T/libc++_shared.so" \
+            android/app/src/main/jniLibs/${{ matrix.abi }}/
+          ls -la android/app/src/main/jniLibs/${{ matrix.abi }}
+
       - name: Model deteksi wajah (YuNet)
         run: |
           mkdir -p android/engine/models
