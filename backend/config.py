@@ -12,7 +12,9 @@ WEB = os.environ.get("CLIPPERSTUDIO_WEB") == "1"
 BIN = ENGINE / "bin"
 FFMPEG = BIN / f"ffmpeg{EXE}"
 FFPROBE = BIN / f"ffprobe{EXE}"
-DENO = BIN / f"deno{EXE}"
+# JS runtime untuk tantangan YouTube di yt-dlp: deno (desktop/Docker/Termux) atau quickjs (APK Android).
+JS_RUNTIME = "quickjs" if os.environ.get("CLIPPERSTUDIO_JS_RUNTIME") == "quickjs" else "deno"
+DENO = BIN / (f"qjs{EXE}" if JS_RUNTIME == "quickjs" else f"deno{EXE}")
 YUNET = ENGINE / "models" / "face_detection_yunet_2023mar.onnx"
 FONTS = ENGINE / "fonts"
 DB_PATH = DATA / "clipperstudio.db"

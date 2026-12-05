@@ -20,3 +20,13 @@ def run(args, timeout=60):
 
 def first_line(text):
     return text.strip().splitlines()[0] if text.strip() else ""
+
+
+def js_runtime_version():
+    """(ok, teks versi) untuk JS runtime yt-dlp (deno atau QuickJS)."""
+    from config import DENO, JS_RUNTIME
+
+    if JS_RUNTIME == "quickjs":
+        ok, out = run([DENO, "-e", "console.log(40 + 2)"])
+        return ok and "42" in out, f"QuickJS ({DENO.name})" if ok else out
+    return run([DENO, "--version"])

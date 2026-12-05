@@ -7,7 +7,7 @@ const K = window.clipperstudio || {
     if (!res.ok) throw new Error('Mesin web gagal dihubungi.');
     return res.json();
   },
-  openExternal: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
+  openExternal: (url) => (window.ClipperAndroid ? window.ClipperAndroid.openExternal(url) : window.open(url, '_blank', 'noopener,noreferrer')),
   pickVideo: () => pickBrowserFile('.mp4,.mov,.mkv,.webm,.m4v,.avi'),
   pickImage: () => pickBrowserFile('.png,.jpg,.jpeg,.webp'),
   pathForFile: (file) => file,
@@ -3124,6 +3124,16 @@ async function checkWelcome() {
     if (st.settings && st.settings.welcome_seen) seen = true;
   } catch { /* abaikan */ }
   if (!seen && hasCreatorLinks()) openSupportModal(true);
+}
+
+// App Android (WebView): link "Unduh MP4" disimpan ke Galeri lewat jembatan native.
+if (window.ClipperAndroid) {
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[download]');
+    if (!a) return;
+    ev.preventDefault();
+    window.ClipperAndroid.download(new URL(a.getAttribute('href'), location.href).href, a.getAttribute('download') || '');
+  }, true);
 }
 
 // ---------- start ----------

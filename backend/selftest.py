@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from config import DENO, FFMPEG, FFPROBE, WEB, YUNET
+from config import FFMPEG, FFPROBE, WEB, YUNET
 from server_util import first_line, run
 
 ASS_TEMPLATE = """[Script Info]
@@ -98,7 +98,9 @@ def selftest():
         with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
             for lang in (None, "id", "en"):
                 ydl.build_format_selector(fetch.build_format("1080p", lang))
-        ok_dn, dn = run([DENO, "--version"])
+        from server_util import js_runtime_version
+
+        ok_dn, dn = js_runtime_version()
         results.append({"test": "yt-dlp + deno", "ok": ok_dn,
                         "detail": f"yt-dlp {yt_dlp.version.__version__}; {first_line(dn)}"})
     except Exception as e:  # noqa: BLE001

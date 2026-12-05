@@ -36,8 +36,8 @@ import keys  # noqa: E402
 import pipeline  # noqa: E402
 import styles  # noqa: E402
 from variants import Format, Resolution, router as export_router  # noqa: E402
-from config import COOKIES_FILE, DENO, FFMPEG, GITHUB_REPO, PROVIDERS, SHELL_VERSION, TOKEN, YUNET  # noqa: E402
-from server_util import first_line, run  # noqa: E402
+from config import COOKIES_FILE, FFMPEG, GITHUB_REPO, PROVIDERS, SHELL_VERSION, TOKEN, YUNET  # noqa: E402
+from server_util import first_line, js_runtime_version, run  # noqa: E402
 
 VERSION = "1.0.0"
 app = FastAPI(title="Clipper Studio backend", version=VERSION)
@@ -90,7 +90,7 @@ def startup():
 @app.get("/health")
 def health():
     ok_ff, ff = run([FFMPEG, "-hide_banner", "-version"])
-    ok_dn, dn = run([DENO, "--version"])
+    ok_dn, dn = js_runtime_version()
     try:
         import yt_dlp.version as ytv
         ytdlp = ytv.__version__
